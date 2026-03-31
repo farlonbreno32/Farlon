@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches request.auth.uid)
+    // Fields:
+    //   - uid: string (required) - User ID
+    //   - email: string (required) - User email
+    //   - monthlyExportCounter: number (required) - Exports used this month
+    //   - subscriptionStatus: bool (required) - Pro status
+    //   - lastResetDate: timestamp (optional) - Last reset time
+    //
+    // Collection: songs
+    // Document ID: {songId}
+    // Fields:
+    //   - ownerUid: string (required) - UID of the owner
+    //   - title: string (required) - Song title
+    //   - artist: string (optional) - Artist name
+    //   - audioUrl: string (required) - Original audio URL
+    //   - stems: map (optional) - Stems URLs
+    //   - chords: list (optional) - Chords array
+    //   - bpm: number (optional) - BPM
+    //   - key: string (optional) - Key
+    //   - createdAt: timestamp (required) - Creation time
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.ownerUid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "farlonbreno@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'monthlyExportCounter', 'subscriptionStatus']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") &&
+             data.monthlyExportCounter is number && data.monthlyExportCounter >= 0 &&
+             data.subscriptionStatus is bool;
+    }
+
+    function isValidSong(data) {
+      return data.keys().hasAll(['ownerUid', 'title', 'audioUrl', 'createdAt']) &&
+             data.ownerUid is string && data.ownerUid == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.audioUrl is string && data.audioUrl.matches("^https://.*") &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can only read and write their own profile
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.subscriptionStatus == false;
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.subscriptionStatus == resource.data.subscriptionStatus &&
+                    request.resource.data.uid == resource.data.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /songs/{songId} {
+      // Songs are private to the owner
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidSong(request.resource.data);
+      allow update: if isDocOwner() && isValidSong(request.resource.data) && 
+                    request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isDocOwner() || isAdmin();
+    }
+  }
+}

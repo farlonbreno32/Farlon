@@ -1,0 +1,5 @@
+{
+  "name": "Play Studio",
+  "description": "Estúdio de música com IA para separação de canais, detecção de acordes e exportação profissional.",
+  "requestFramePermissions": ["microphone"]
+}

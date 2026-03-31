@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account data including subscription and export limits.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user ID from Firebase Auth." },
+        "email": { "type": "string", "format": "email", "description": "User email address." },
+        "monthlyExportCounter": { "type": "integer", "description": "Number of exports used this month." },
+        "subscriptionStatus": { "type": "boolean", "description": "True if user is a Pro subscriber." },
+        "lastResetDate": { "type": "string", "format": "date-time", "description": "Last time the export counter was reset." }
+      },
+      "required": ["uid", "email", "monthlyExportCounter", "subscriptionStatus"]
+    },
+    "Song": {
+      "title": "Song Data",
+      "description": "Metadata and processed stems for a song.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique song ID." },
+        "ownerUid": { "type": "string", "description": "UID of the user who uploaded the song." },
+        "title": { "type": "string", "description": "Song title." },
+        "artist": { "type": "string", "description": "Artist name." },
+        "audioUrl": { "type": "string", "format": "uri", "description": "Original audio file URL." },
+        "stems": {
+          "type": "object",
+          "properties": {
+            "vocals": { "type": "string", "format": "uri" },
+            "drums": { "type": "string", "format": "uri" },
+            "bass": { "type": "string", "format": "uri" },
+            "harmony": { "type": "string", "format": "uri" }
+          }
+        },
+        "chords": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": { "type": "number" },
+              "name": { "type": "string" }
+            }
+          }
+        },
+        "bpm": { "type": "number" },
+        "key": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "audioUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents."
+    },
+    "/songs/{songId}": {
+      "schema": "Song",
+      "description": "Processed songs collection."
+    }
+  }
+}
